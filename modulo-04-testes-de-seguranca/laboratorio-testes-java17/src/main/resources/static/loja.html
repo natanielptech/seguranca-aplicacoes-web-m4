@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja de laboratório</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --line:#e2e8f0; --txt:#0f172a; --mut:#64748b; --acc:#2563eb; --bad:#dc2626; --good:#16a34a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { background:#0f172a; color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; } header a { color:#93c5fd; font-size:13px; }
+  .modo { margin-left:auto; display:flex; gap:8px; align-items:center; font-size:13px; }
+  select { padding:6px 8px; border-radius:6px; border:1px solid var(--line); }
+  .aviso { background:#fef3c7; color:#92400e; padding:8px 24px; font-size:13px; }
+  main { max-width:1100px; margin:0 auto; padding:20px 24px 50px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { margin:0 0 10px; font-size:16px; }
+  label { display:block; font-size:12px; color:var(--mut); margin:8px 0 3px; }
+  input, select.f { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  button { margin-top:10px; padding:9px 14px; border:0; border-radius:8px; background:var(--acc); color:#fff; font-weight:600; cursor:pointer; }
+  button.sec { background:#e2e8f0; color:var(--txt); }
+  .full { grid-column:1 / -1; }
+  pre { background:#0f172a; color:#e2e8f0; border-radius:8px; padding:10px; font:12px/1.5 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; margin:8px 0 0; }
+  .st { font-size:12px; color:var(--mut); margin-top:8px; }
+  .estado { font-size:13px; padding:4px 10px; border-radius:99px; background:#e2e8f0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Loja de laboratório</h1>
+  <a href="/">← Painel de testes</a>
+  <span class="estado" id="estado">não logado</span>
+  <div class="modo">Versão da API:
+    <select id="versao"><option value="vulneravel">❌ vulnerável</option><option value="seguro">✅ segura</option></select>
+  </div>
+</header>
+<div class="aviso">Esta página é o <b>alvo</b> para você capturar o tráfego com o ZAP/Burp. Cada botão dispara uma requisição real: use o proxy para <b>interceptar, alterar e reenviar</b>. Apenas contas de teste (admin, maria, joao).</div>
+
+<main>
+  <div class="card">
+    <h2>1. Login</h2>
+    <label>Usuário</label><input id="user" value="maria" autocomplete="off">
+    <label>Senha</label><input id="pass" value="abc123" autocomplete="off">
+    <button id="bLogin">Entrar</button> <button class="sec" id="bLogout">Sair</button>
+  </div>
+
+  <div class="card">
+    <h2>2. Pedidos</h2>
+    <button class="sec" id="bMeus">Meus pedidos</button>
+    <label>Ver pedido por id</label><input id="idPedido" value="100">
+    <button id="bPedido">Ver pedido</button>
+  </div>
+
+  <div class="card">
+    <h2>3. Comprar</h2>
+    <label>Produto</label>
+    <select class="f" id="produto">
+      <option value="1" data-preco="59.90">Camiseta · R$ 59,90</option>
+      <option value="2" data-preco="4500.00">Notebook · R$ 4.500,00</option>
+      <option value="3" data-preco="80.00">Mouse · R$ 80,00</option>
+    </select>
+    <label>Quantidade</label><input id="qtd" type="number" value="1">
+    <button id="bComprar">Comprar</button>
+    <div class="st">Na versão vulnerável o front-end também envia o campo <code>preco</code> (o servidor confia nele).</div>
+  </div>
+
+  <div class="card">
+    <h2>4. Perfil e administração</h2>
+    <label>E-mail</label><input id="email" value="maria@exemplo.com">
+    <button id="bPerfil">Salvar perfil</button>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0 4px">
+    <button class="sec" id="bAdminUsers">Admin: listar usuários</button>
+    <button class="sec" id="bAdminCfg">Admin: configurações</button>
+    <div class="st">A tela de um usuário comum não mostraria estes botões. Aqui estão visíveis para você testar o servidor.</div>
+  </div>
+
+  <div class="card full">
+    <h2>Última requisição e resposta</h2>
+    <div class="st">Requisição enviada</div><pre id="req">(nenhuma ainda)</pre>
+    <div class="st" id="stResp">Resposta</div><pre id="resp"></pre>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const base = () => '/' + $('versao').value;
+
+async function enviar(metodo, caminho, corpo) {
+  const init = { method: metodo, headers: {}, credentials: 'same-origin' };
+  if (corpo !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(corpo); }
+  const url = base() + caminho;
+  $('req').textContent = `${metodo} ${url}\n` + (document.cookie ? `Cookie (visível ao JS): ${document.cookie}\n` : '') + (init.body ? '\n' + init.body : '');
+  try {
+    const r = await fetch(url, init);
+    const t = await r.text();
+    $('stResp').textContent = `Resposta: HTTP ${r.status} · ${t.length} bytes`;
+    let bonito = t; try { bonito = JSON.stringify(JSON.parse(t), null, 2); } catch (_) {}
+    $('resp').textContent = bonito;
+    return { status: r.status, text: t };
+  } catch (e) { $('resp').textContent = 'Falha: ' + e.message; return { status: 0 }; }
+}
+
+$('bLogin').onclick = async () => {
+  const r = await enviar('POST', '/auth/login', { username: $('user').value, password: $('pass').value });
+  $('estado').textContent = r.status === 200 ? 'logado como ' + $('user').value : 'não logado (HTTP ' + r.status + ')';
+};
+$('bLogout').onclick = async () => { await enviar('POST', '/auth/logout'); $('estado').textContent = 'não logado'; };
+$('bMeus').onclick = () => enviar('GET', '/pedidos');
+$('bPedido').onclick = () => enviar('GET', '/pedidos/' + encodeURIComponent($('idPedido').value));
+$('bComprar').onclick = () => {
+  const opt = $('produto').selectedOptions[0];
+  const corpo = { produtoId: Number($('produto').value), quantidade: Number($('qtd').value) };
+  if ($('versao').value === 'vulneravel') corpo.preco = Number(opt.dataset.preco); // ❌ o cliente envia o preço
+  return enviar('POST', '/pedidos', corpo);
+};
+$('bPerfil').onclick = () => enviar('PUT', '/perfil', { email: $('email').value });
+$('bAdminUsers').onclick = () => enviar('GET', '/admin/usuarios');
+$('bAdminCfg').onclick = () => enviar('GET', '/admin/config');
+</script>
+</body>
+</html>

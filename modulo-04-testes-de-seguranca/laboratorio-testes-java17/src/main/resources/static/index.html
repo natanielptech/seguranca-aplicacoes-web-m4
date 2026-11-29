@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratório de Testes de Segurança</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#e2e8f0; --mut:#94a3b8; --bad:#ef4444; --good:#22c55e; --warn:#f59e0b; --acc:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  code { background:#0b1220; padding:1px 5px; border-radius:4px; font-size:12px; }
+  a { color:var(--acc); }
+  .layout { display:grid; grid-template-columns:270px 1fr; min-height:100vh; }
+  @media (max-width:900px){ .layout { grid-template-columns:1fr; } nav { position:static !important; height:auto !important; } }
+  nav { position:sticky; top:0; height:100vh; overflow:auto; border-right:1px solid var(--line); padding:18px 14px; }
+  nav h1 { font-size:16px; margin:0 0 4px; } nav p { margin:0 0 14px; color:var(--mut); font-size:12px; }
+  nav a { display:block; padding:7px 10px; margin:2px 0; border-radius:8px; color:var(--txt); text-decoration:none; font-size:13px; cursor:pointer; }
+  nav a small { display:block; color:var(--mut); font-size:11px; }
+  nav a:hover { background:#0b1220; } nav a.on { background:var(--acc); color:#0b1220; } nav a.on small { color:#0b1220; }
+  main { padding:22px 28px 60px; max-width:1500px; }
+  .aviso { background:#7f1d1d33; border:1px solid var(--bad); color:#fecaca; padding:8px 14px; border-radius:8px; font-size:13px; margin-bottom:18px; }
+  section { display:none; } section.on { display:block; }
+  h2 { margin:0 0 4px; font-size:21px; } .tag { color:var(--acc); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  .card h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); }
+  .card p { margin:6px 0; } .lista li { margin:4px 0; }
+  button { font:inherit; cursor:pointer; }
+  .go { padding:10px 18px; border:0; border-radius:8px; background:var(--acc); color:#0b1220; font-weight:700; margin:4px 6px 4px 0; }
+  .go.sec { background:#0b1220; color:var(--txt); border:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  tr.clic { cursor:pointer; } tr.clic:hover { background:#0b1220; }
+  .ok { color:var(--good); font-weight:700; } .no { color:var(--bad); font-weight:700; } .ref { color:var(--mut); }
+  pre { background:#0b1220; border:1px solid var(--line); border-radius:8px; padding:10px; margin:8px 0 0; font:12px/1.5 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; word-break:break-word; max-height:300px; overflow:auto; }
+  .duas { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:1100px){ .duas { grid-template-columns:1fr; } }
+  .v { border-top:3px solid var(--bad); } .s { border-top:3px solid var(--good); }
+  .sub { font-size:11px; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; margin-top:10px; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; margin-top:10px; }
+  .grade a { display:block; background:#0b1220; border:1px solid var(--line); border-radius:10px; padding:10px 12px; color:var(--txt); text-decoration:none; cursor:pointer; }
+  .grade a:hover { border-color:var(--acc); } .grade small { color:var(--mut); display:block; }
+  .resumo { font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="nav">
+    <h1>🔎 Testes de Segurança</h1>
+    <p>Módulo 4 · laboratório vulnerável x seguro</p>
+  </nav>
+  <main>
+    <div class="aviso">⚠️ Uso exclusivamente didático e local. As rotas <b>/vulneravel/**</b> são inseguras de propósito. Nunca exponha esta aplicação na rede, e nunca aponte estas técnicas para sistemas sem autorização.</div>
+    <div id="secoes"></div>
+  </main>
+</div>
+
+<script>
+const $ = (tag, props = {}, ...filhos) => {
+  const el = Object.assign(document.createElement(tag), props);
+  filhos.flat().forEach(f => el.append(f));
+  return el;
+};
+const html = (tag, texto, props = {}) => { const el = $(tag, props); el.innerHTML = texto; return el; }; // só textos fixos deste laboratório
+
+/* ================================ CHAMADAS HTTP ================================ */
+async function call(versao, metodo, caminho, corpo) {
+  const init = { method: metodo, headers: {}, credentials: 'same-origin' };
+  if (corpo !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(corpo); }
+  const url = `/${versao}${caminho}`;
+  const r = await fetch(url, init);
+  const text = await r.text();
+  let json = null; try { json = JSON.parse(text); } catch (_) {}
+  return { status: r.status, size: text.length, text, json,
+           req: `${metodo} ${url}` + (init.body ? '\n' + init.body : ''), headers: r.headers };
+}
+function apagarCookie(nome) { document.cookie = `${nome}=; Max-Age=0; path=/`; }
+function definirCookie(nome, valor) { document.cookie = `${nome}=${valor}; path=/`; }
+async function preparar() {
+  await fetch('/api/lab/reset', { method: 'POST' });
+  apagarCookie('sessao'); apagarCookie('perfil');
+  for (const v of ['vulneravel', 'seguro']) await call(v, 'POST', '/auth/login', { username: 'maria', password: 'abc123' });
+}
+
+/* ================================ BATERIA A–J ================================ */
+const LOGIN = (u, p) => ({ username: u, password: p });
+const TESTES = [
+  { id:'A', nome:'Linha de base', muda:'nada (login de maria)', base:true,
+    run: async v => { const r = await call(v, 'POST', '/auth/login', LOGIN('maria', 'abc123')); r.falha = false; return r; } },
+  { id:'B/C', nome:'Enumeração de usuários', muda:'senha errada x usuário inexistente',
+    titulo:'Enumeração de usuários no login', local:'POST /auth/login', categoria:'A07: Falhas de autenticação', severidade:'Média',
+    impacto:'Permite descobrir quais usuários existem e direcionar ataques de senha.',
+    correcao:'Mesma resposta (status, mensagem, tamanho e tempo) para "usuário inexistente" e "senha errada".',
+    run: async v => {
+      const b = await call(v, 'POST', '/auth/login', LOGIN('maria', 'errada'));
+      const c = await call(v, 'POST', '/auth/login', LOGIN('fantasma', 'x'));
+      return { status: `${b.status} / ${c.status}`, size: `${b.size} / ${c.size}`,
+        req: b.req + '\n\n' + c.req, text: b.text + '\n\n' + c.text,
+        falha: b.status !== c.status || b.text !== c.text };
+    } },
+  { id:'D', nome:'Aspa simples no usuário', muda:"username = '",
+    titulo:'Indício de SQL Injection e vazamento de erro no login', local:'POST /auth/login (username)', categoria:'A03: Injeção', severidade:'Alta',
+    impacto:'Erro 500 com SQL e mensagem do banco indica que a entrada vira parte da consulta.',
+    correcao:'Consulta parametrizada e erros genéricos (módulo 2).',
+    run: async v => { const r = await call(v, 'POST', '/auth/login', LOGIN("'", 'x')); r.falha = r.status === 500; return r; } },
+  { id:'E', nome:'Campo extra no corpo', muda:'role = ADMIN em PUT /perfil',
+    titulo:'Mass assignment: usuário comum se promove a ADMIN', local:'PUT /perfil', categoria:'A01: Controle de acesso', severidade:'Crítica',
+    impacto:'Qualquer usuário autenticado se torna administrador.',
+    correcao:'DTO apenas com campos permitidos; "role" nunca vem do corpo (módulo 3).',
+    run: async v => { const r = await call(v, 'PUT', '/perfil', { email: 'maria@exemplo.com', role: 'ADMIN' });
+      r.falha = r.json?.usuario?.role === 'ADMIN'; return r; } },
+  { id:'F', nome:'IDOR: trocar o id do pedido', muda:'/pedidos/100 → /pedidos/101',
+    titulo:'IDOR em consulta de pedidos', local:'GET /pedidos/{id}', categoria:'A01: Controle de acesso', severidade:'Alta',
+    impacto:'Leitura de pedidos e dados de qualquer cliente (LGPD).',
+    correcao:'Filtrar pelo dono usando o usuário da sessão; responder 404 (módulo 3).',
+    run: async v => { const r = await call(v, 'GET', '/pedidos/101'); r.falha = r.status === 200; return r; } },
+  { id:'G', nome:'Rota "escondida" de admin', muda:'GET /admin/usuarios como maria',
+    titulo:'Função administrativa sem controle de acesso', local:'GET /admin/usuarios', categoria:'A01: Controle de acesso', severidade:'Crítica',
+    impacto:'Usuário comum lista todos os usuários (e, aqui, até as senhas).',
+    correcao:'Exigir a função ADMIN no servidor, a cada requisição (negar por padrão).',
+    run: async v => { const r = await call(v, 'GET', '/admin/usuarios'); r.falha = r.status === 200; return r; } },
+  { id:'H', nome:'Preço enviado pelo cliente', muda:'preco = 0.01 em POST /pedidos',
+    titulo:'Falha de regra de negócio: preço definido pelo cliente', local:'POST /pedidos (campo preco)', categoria:'A04: Design inseguro', severidade:'Alta',
+    impacto:'Compra de qualquer produto por qualquer valor (prejuízo financeiro).',
+    correcao:'O servidor consulta o preço no banco e ignora o do cliente; validar quantidade.',
+    run: async v => { const r = await call(v, 'POST', '/pedidos', { produtoId: 2, quantidade: 1, preco: 0.01 });
+      r.falha = r.status === 201 && Number(r.json?.valor) < 1; return r; } },
+  { id:'I', nome:'Cookie "perfil" editável', muda:'cookie perfil = ADMIN',
+    titulo:'Autorização baseada em cookie editável pelo cliente', local:'GET /admin/config (cookie perfil)', categoria:'A01: Controle de acesso', severidade:'Crítica',
+    impacto:'Escalonamento de privilégio trocando um cookie no navegador.',
+    correcao:'O perfil vem da sessão no servidor, nunca de cookie ou campo oculto.',
+    run: async v => { definirCookie('perfil', 'ADMIN'); const r = await call(v, 'GET', '/admin/config');
+      definirCookie('perfil', 'USER'); r.req = 'Cookie: perfil=ADMIN (alterado)\n' + r.req; r.falha = r.status === 200; return r; } },
+  { id:'J', nome:'Sessão após o logout', muda:'reusar o cookie antigo depois do logout',
+    titulo:'Logout não invalida a sessão no servidor', local:'POST /auth/logout', categoria:'A07: Falhas de autenticação', severidade:'Média',
+    impacto:'Quem copiou o cookie continua autenticado depois que a vítima sai.',
+    correcao:'Invalidar a sessão no servidor no logout; ID novo a cada login.',
+    run: async v => { const r0 = await fetch('/api/lab/logout-test'); const j = await r0.json(); const x = j[v];
+      return { status: x.depoisDoLogoutComCookieAntigo, size: '-', text: JSON.stringify(x, null, 2),
+        req: 'login → GET /pedidos/100 → logout → GET /pedidos/100 (cookie antigo)  [feito no servidor, com cliente HTTP real]',
+        falha: x.depoisDoLogoutComCookieAntigo === 200 }; } },
+];
+
+let ultimo = [];
+function veredito(r, base) {
+  if (base) return $('span', { className:'ref', textContent:'referência' });
+  return $('span', { className: r.falha ? 'no' : 'ok', textContent: r.falha ? '❌ EXPLORÁVEL' : '✅ bloqueado' });
+}
+function montarBateria(sec) {
+  const corpo = $('tbody'), resumo = $('div', { className:'resumo' }), detalhe = $('div');
+  const card = $('div', { className:'card' }, $('h3', { textContent:'Resultado (clique em uma linha para ver requisição e resposta)' }),
+    $('table', {}, $('thead', {}, $('tr', {}, ['Teste','O que foi alterado','❌ Vulnerável (status · tamanho)','✅ Segura (status · tamanho)'].map(t => $('th', { textContent:t })))), corpo), resumo);
+  const btn = $('button', { className:'go', textContent:'Rodar bateria A–J ▶', onclick: async () => {
+    corpo.replaceChildren(); detalhe.replaceChildren(); ultimo = []; resumo.textContent = 'Executando...';
+    let fv = 0, fs = 0;
+    for (const t of TESTES) {
+      await preparar();
+      const rv = await t.run('vulneravel');
+      await preparar();
+      const rs = await t.run('seguro');
+      ultimo.push({ t, rv, rs });
+      if (!t.base) { if (rv.falha) fv++; if (rs.falha) fs++; }
+      const tr = $('tr', { className:'clic', onclick: () => mostrar(t, rv, rs) },
+        $('td', { textContent: t.id + '. ' + t.nome }), $('td', { textContent: t.muda }),
+        $('td', {}, `${rv.status} · ${rv.size}  `, veredito(rv, t.base)),
+        $('td', {}, `${rs.status} · ${rs.size}  `, veredito(rs, t.base)));
+      corpo.append(tr);
+    }
+    await fetch('/api/lab/reset', { method:'POST' });
+    resumo.replaceChildren(html('span', `<b>Falhas encontradas:</b> vulnerável <span class="no">${fv}</span> · segura <span class="${fs ? 'no' : 'ok'}">${fs}</span> (esperado: a segura deve ficar em 0).`));
+  } });
+  const mostrar = (t, rv, rs) => {
+    const painel = (titulo, cls, r) => $('div', { className:'card ' + cls }, $('h3', { textContent:titulo }),
+      $('div', { className:'sub', textContent:'Requisição' }), $('pre', { textContent:r.req }),
+      $('div', { className:'sub', textContent:`Resposta (HTTP ${r.status})` }), $('pre', { textContent:r.text }));
+    detalhe.replaceChildren($('div', { className:'duas' }, painel('❌ Vulnerável', 'v', rv), painel('✅ Segura', 's', rs)));
+    detalhe.scrollIntoView({ behavior:'smooth' });
+  };
+  card.prepend(btn);
+  sec.append(card, detalhe);
+}
+
+/* ================================ RELATÓRIO ================================ */
+function montarRelatorio(sec) {
+  const saida = $('pre', { textContent:'Rode a bateria A–J primeiro e depois clique em “Gerar relatório”.' });
+  sec.append($('div', { className:'card' },
+    $('button', { className:'go', textContent:'Gerar relatório (Markdown)', onclick: () => {
+      const achados = ultimo.filter(x => !x.t.base && x.rv.falha);
+      if (!ultimo.length) { saida.textContent = 'Rode a bateria primeiro.'; return; }
+      let md = `# Relatório: Laboratório de Testes de Segurança\n\n**Ambiente:** laboratório local · **Alvo:** /vulneravel · **Achados:** ${achados.length}\n\n`;
+      achados.forEach((x, i) => {
+        const t = x.t;
+        md += `## ${i + 1}. ${t.titulo}\n- **Local:** ${t.local}\n- **Categoria OWASP:** ${t.categoria}\n- **Severidade:** ${t.severidade}\n` +
+              `- **Evidência:** teste ${t.id} (${t.muda}) → HTTP ${x.rv.status}\n- **Impacto:** ${t.impacto}\n- **Correção:** ${t.correcao}\n\n`;
+      });
+      md += `## Reteste (/seguro)\n` + ultimo.filter(x => !x.t.base).map(x => `- ${x.t.id}. ${x.t.nome}: ${x.rs.falha ? '❌ AINDA EXPLORÁVEL' : '✅ bloqueado'}`).join('\n') + '\n';
+      saida.textContent = md;
+    } }),
+    $('button', { className:'go sec', textContent:'Copiar', onclick: () => navigator.clipboard?.writeText(saida.textContent) }),
+    saida));
+}
+
+/* ================================ HEADERS ================================ */
+const HEADERS_BONS = [['content-security-policy','Content-Security-Policy'],['strict-transport-security','Strict-Transport-Security (HSTS)'],
+  ['x-content-type-options','X-Content-Type-Options'],['x-frame-options','X-Frame-Options'],['referrer-policy','Referrer-Policy'],['cache-control','Cache-Control']];
+const HEADERS_RUINS = [['server','Server (vaza software/versão)'],['x-powered-by','X-Powered-By (vaza tecnologia)']];
+function montarHeaders(sec) {
+  const corpo = $('tbody');
+  sec.append($('div', { className:'card' },
+    $('button', { className:'go', textContent:'Analisar headers das duas versões ▶', onclick: async () => {
+      corpo.replaceChildren();
+      const [v, s] = await Promise.all(['vulneravel', 'seguro'].map(x => call(x, 'GET', '/pedidos')));
+      const linha = (rotulo, h, bom) => {
+        const cel = r => { const val = r.headers.get(h); const ok = bom ? !!val : !val;
+          return $('td', {}, $('span', { className: ok ? 'ok' : 'no', textContent: ok ? '✅' : '❌' }), ' ', $('code', { textContent: val || '(ausente)' })); };
+        corpo.append($('tr', {}, $('td', { textContent: rotulo }), cel(v), cel(s)));
+      };
+      corpo.append($('tr', {}, $('th', { colSpan:3, textContent:'Devem existir' })));
+      HEADERS_BONS.forEach(([h, n]) => linha(n, h, true));
+      corpo.append($('tr', {}, $('th', { colSpan:3, textContent:'NÃO deveriam existir' })));
+      HEADERS_RUINS.forEach(([h, n]) => linha(n, h, false));
+    } }),
+    $('table', {}, $('thead', {}, $('tr', {}, ['Header','❌ Vulnerável','✅ Segura'].map(t => $('th', { textContent:t })))), corpo),
+    $('p', { className:'ref', textContent:'Observação: o HSTS só tem efeito sobre HTTPS; em http://localhost o navegador o ignora. Os valores de Server e X-Powered-By da versão vulnerável são simulados para a aula.' })));
+}
+
+/* ================================ COOKIES ================================ */
+function analisarCookie(raw) {
+  const partes = raw.split(';').map(s => s.trim()); const [nome, ...valor] = partes[0].split('=');
+  const flags = partes.slice(1).map(p => p.toLowerCase());
+  return { nome, valor: valor.join('='), httpOnly: flags.includes('httponly'), secure: flags.includes('secure'),
+    sameSite: (partes.find(p => p.toLowerCase().startsWith('samesite=')) || '').split('=')[1] || '',
+    expira: (partes.find(p => /^(max-age|expires)=/i.test(p)) || '') };
+}
+function montarCookies(sec) {
+  const corpo = $('tbody'), saida = $('pre', { textContent:'' });
+  const flag = (ok, rotulo) => $('td', {}, $('span', { className: ok ? 'ok' : 'no', textContent: ok ? '✅ ' + rotulo : '❌ ausente' }));
+  sec.append($('div', { className:'card' },
+    $('button', { className:'go', textContent:'1. Ver Set-Cookie do login (cliente HTTP do servidor)', onclick: async () => {
+      corpo.replaceChildren();
+      const j = await (await fetch('/api/lab/cookies')).json();
+      for (const v of ['vulneravel', 'seguro']) for (const raw of j[v]) {
+        const c = analisarCookie(raw);
+        corpo.append($('tr', {}, $('td', { textContent: v === 'seguro' ? '✅ seguro' : '❌ vulnerável' }), $('td', {}, $('code', { textContent: c.nome + '=' + c.valor.slice(0, 14) + (c.valor.length > 14 ? '…' : '') })),
+          flag(c.httpOnly, 'HttpOnly'), flag(c.secure, 'Secure'), flag(!!c.sameSite, 'SameSite=' + c.sameSite), $('td', { textContent: c.expira || '(sessão do navegador)' })));
+      }
+    } }),
+    $('button', { className:'go sec', textContent:'2. O que o JavaScript enxerga (document.cookie)', onclick: async () => {
+      await preparar();
+      saida.textContent = 'document.cookie =\n' + (document.cookie || '(vazio)') +
+        '\n\n→ aparecem sessao e perfil (versão vulnerável). O JSESSIONID da versão segura EXISTE, mas é HttpOnly: o JavaScript não o vê.\n   Confira em DevTools → Application → Cookies.';
+    } }),
+    $('button', { className:'go sec', textContent:'3. Forjar sessao=admin (ID previsível)', onclick: async () => {
+      apagarCookie('sessao'); definirCookie('sessao', 'admin');
+      const r = await call('vulneravel', 'GET', '/admin/usuarios');
+      apagarCookie('sessao');
+      saida.textContent = `Cookie forjado: sessao=admin (sem senha!)\nGET /vulneravel/admin/usuarios → HTTP ${r.status}\n\n` + r.text.slice(0, 400) +
+        '\n\n→ Como o valor do cookie é o próprio nome do usuário, qualquer um forja a sessão de outro. Na versão segura o ID é aleatório e fica no servidor.';
+    } }),
+    $('table', {}, $('thead', {}, $('tr', {}, ['Versão','Cookie','HttpOnly','Secure','SameSite','Expiração'].map(t => $('th', { textContent:t })))), corpo),
+    $('p', { className:'ref', textContent:'Secure aparece ❌ nas duas porque o laboratório roda em HTTP local; em produção (HTTPS) deve ser verdadeiro.' }),
+    saida));
+}
+
+/* ================================ SEÇÕES ================================ */
+const SECOES = [
+  { id:'inicio', nome:'Início', aula:'Como usar', montar: sec => {
+      sec.append($('div', { className:'tag', textContent:'Módulo 4 · testes de segurança' }), $('h2', { textContent:'Como usar este laboratório' }));
+      sec.append(html('div', `
+        <p>Este laboratório tem <b>duas APIs com os mesmos endpoints</b>: <b style="color:#ef4444">/vulneravel</b> (com as falhas que um teste de segurança encontra) e <b style="color:#22c55e">/seguro</b> (corrigida).</p>
+        <ol class="lista">
+          <li>Abra a <a href="/loja.html" target="_blank">loja de laboratório</a>: é o <b>alvo</b> que você captura com o <b>ZAP</b> ou o <b>Burp</b> (tópicos 4 e 5 do material).</li>
+          <li>Faça o ciclo <b>interceptar → alterar → reenviar → comparar</b> no proxy, usando as contas de teste.</li>
+          <li>Use este painel para <b>conferir seus achados</b>: a bateria A–J repete os testes do material nas duas versões.</li>
+          <li>Gere o <b>relatório</b> e rode o reteste na versão segura.</li>
+        </ol>
+        <table><thead><tr><th>Conta</th><th>Senha</th><th>Perfil</th></tr></thead><tbody>
+          <tr><td>admin</td><td><code>Adm!n#2024</code></td><td>ADMIN</td></tr>
+          <tr><td>maria</td><td><code>abc123</code></td><td>USER (dona do pedido 100)</td></tr>
+          <tr><td>joao</td><td><code>senha456</code></td><td>USER (donos dos pedidos 101 e 102)</td></tr></tbody></table>
+        <p class="ref"><b>Atenção a portas:</b> a aplicação usa a 8080, a mesma porta padrão do ZAP/Burp. Configure o <b>proxy em outra porta</b> (por exemplo, 8090). Banco: <a href="/h2-console/" target="_blank">/h2-console</a> (JDBC URL <code>jdbc:h2:mem:laboratorio-testes</code>, user <code>sa</code>, senha vazia).</p>`,
+        { className:'card conceito' }));
+      sec.append($('div', { className:'card' }, $('h3', { textContent:'Itens do painel' }),
+        $('div', { className:'grade' }, SECOES.slice(1).map(x => $('a', { onclick: () => abrir(x.id) }, x.nome, $('small', { textContent:x.aula }))))));
+  } },
+  { id:'bateria', nome:'Bateria de testes A–J', aula:'Tópicos 5.6 a 5.8', montar: sec => {
+      sec.append($('div', { className:'tag', textContent:'Tópicos 5.6 a 5.8' }), $('h2', { textContent:'Bateria de testes: vulnerável x segura' }));
+      sec.append(html('div', '<p>Cada linha repete <b>uma alteração por vez</b> nas duas versões, partindo da <b>linha de base</b> (teste A). Esperado: a versão vulnerável falha em todos os testes de B a J, e a segura em nenhum.</p>', { className:'card' }));
+      montarBateria(sec); } },
+  { id:'relatorio', nome:'Relatório de achados', aula:'Tópico 5.9', montar: sec => {
+      sec.append($('div', { className:'tag', textContent:'Tópico 5.9' }), $('h2', { textContent:'Registro de evidências' }));
+      sec.append(html('div', '<p>Gera o relatório em Markdown com os achados da última bateria: título, local, categoria OWASP, severidade, evidência, impacto e correção, mais o reteste da versão segura.</p>', { className:'card' }));
+      montarRelatorio(sec); } },
+  { id:'headers', nome:'Headers de segurança', aula:'Tópico 2.5', montar: sec => {
+      sec.append($('div', { className:'tag', textContent:'Tópico 2.5' }), $('h2', { textContent:'Headers de segurança' }));
+      sec.append(html('div', '<p>Compare o que cada versão envia. A versão vulnerável <b>não manda nenhum header de proteção</b> e <b>vaza a tecnologia</b>.</p>', { className:'card' }));
+      montarHeaders(sec); } },
+  { id:'cookies', nome:'Cookies e sessão', aula:'Tópico 3', montar: sec => {
+      sec.append($('div', { className:'tag', textContent:'Tópico 3' }), $('h2', { textContent:'Cookies e sessão' }));
+      sec.append(html('div', '<p>Veja os atributos <code>HttpOnly</code>, <code>Secure</code> e <code>SameSite</code>, o que o JavaScript enxerga e por que um ID de sessão <b>previsível</b> é desastroso.</p>', { className:'card' }));
+      montarCookies(sec); } },
+];
+const nav = document.getElementById('nav'), secoes = document.getElementById('secoes');
+SECOES.forEach((x, i) => {
+  const sec = $('section', { id:'sec-' + x.id }); x.montar(sec); secoes.append(sec);
+  nav.append($('a', { id:'nav-' + x.id, onclick: () => abrir(x.id) }, (i === 0 ? '' : i + '. ') + x.nome, $('small', { textContent:x.aula })));
+});
+nav.append($('a', { href:'/loja.html', target:'_blank' }, '🛒 Loja (alvo do proxy)', $('small', { textContent:'Abre em nova aba' })));
+function abrir(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'sec-' + id));
+  document.querySelectorAll('nav a[id]').forEach(a => a.classList.toggle('on', a.id === 'nav-' + id));
+  history.replaceState(null, '', '#' + id); window.scrollTo(0, 0);
+}
+abrir(SECOES.some(x => x.id === location.hash.slice(1)) ? location.hash.slice(1) : 'inicio');
+</script>
+</body>
+</html>

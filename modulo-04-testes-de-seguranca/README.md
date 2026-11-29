@@ -38,7 +38,7 @@ CONCEITO → EXEMPLO → DEMONSTRAÇÃO → ANÁLISE → REGISTRO DE EVIDÊNCIA 
 | 5 | [05-demonstracao-interceptacao.md](05-demonstracao-interceptacao.md) | Interceptar, alterar e reenviar uma requisição, passo a passo | 25 min |
 | 6 | [06-laboratorio-e-exercicios.md](06-laboratorio-e-exercicios.md) | Laboratório guiado (7 etapas), exercícios, gabarito e relatório | 25 min |
 | 7 | [07-resumo-e-glossario.md](07-resumo-e-glossario.md) | Resumo, checklist, glossário, referências | 5 min |
-| 8 | [08-laboratorio-java-testes.md](08-laboratorio-java-testes.md) | Projeto Java/Spring Boot para testar com proxy: API vulnerável x segura, painel e loja ([código](laboratorio-testes)) | extra |
+| 8 | [08-laboratorio-java-testes.md](08-laboratorio-java-testes.md) | Projeto Java/Spring Boot para testar com proxy: API vulnerável x segura, painel e loja ([Java 25](laboratorio-testes), [Java 17](laboratorio-testes-java17)) | extra |
 
 ## Mapa do módulo
 

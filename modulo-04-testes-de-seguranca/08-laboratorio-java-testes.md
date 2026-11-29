@@ -1,12 +1,12 @@
 # 8. Laboratório prático em Java + Spring Boot: testes de segurança na prática
 
-> **Aviso:** o projeto [`laboratorio-testes/`](laboratorio-testes) contém uma API **propositalmente vulnerável**. Rode somente na sua máquina, nunca exponha em rede ou Internet, e nunca use essas técnicas em sistemas de terceiros sem autorização.
+> **Aviso:** os projetos [`laboratorio-testes/`](laboratorio-testes) e [`laboratorio-testes-java17/`](laboratorio-testes-java17) contêm uma API **propositalmente vulnerável**. Rode somente na sua máquina, nunca exponha em rede ou Internet, e nunca use essas técnicas em sistemas de terceiros sem autorização.
 
 ## 8.1 O que é o projeto
 
 É o **alvo** dos testes deste módulo. Uma aplicação Spring Boot com **duas versões da mesma API**: a vulnerável tem as falhas que um teste de segurança encontra; a segura traz as correções. Você usa o **ZAP** ou o **Burp** para interceptar, alterar e reenviar requisições (tópicos 4 e 5) e compara os resultados.
 
-Stack: **Java 25 (LTS)**, **Spring Boot 4.2**, **Spring JDBC (`JdbcClient`)** e **H2 em memória**.
+Stack: **Java 25 (LTS)** ou **Java 17 (LTS)**, **Spring Boot 4.2**, **Spring JDBC (`JdbcClient`)** e **H2 em memória**. O conteúdo dos laboratórios é igual; escolha a pasta conforme o JDK instalado.
 
 Endpoints (iguais nas duas versões, com prefixo `/vulneravel` ou `/seguro`):
 
@@ -31,10 +31,19 @@ Contas e dados de teste (senhas em texto puro **apenas porque é laboratório**;
 
 ## 8.2 Como executar
 
-Pré-requisitos: **JDK 25** e **Maven 3.9+**.
+Pré-requisitos: **JDK 25** para `laboratorio-testes/` ou **JDK 17** para `laboratorio-testes-java17/`, e **Maven 3.9+**.
 
 ```bash
 cd modulo-04-testes-de-seguranca/laboratorio-testes
+
+mvn spring-boot:run      # http://localhost:8080
+mvn test                 # 30 testes automatizados
+```
+
+Com Java 17, use a cópia compatível:
+
+```bash
+cd modulo-04-testes-de-seguranca/laboratorio-testes-java17
 
 mvn spring-boot:run      # http://localhost:8080
 mvn test                 # 30 testes automatizados
